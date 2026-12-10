@@ -1,7 +1,7 @@
 # KissAndQuiz — Project Context
 
 Living document. Update it at the end of every working session (see "Progress log").
-Last updated: 2026-12-11 (session 19)
+Last updated: 2026-12-11 (session 20)
 
 ---
 
@@ -99,6 +99,22 @@ Rules: **`docs/KISS_WALLET_RULES.md`** (standard rules A1–G2 with reasons and 
 | `app/wallet/` | Wallet page: hero total, one card per partner (owes you / you owe, rate-card split, today x/15), Got kisses / Gift / Forgive, WhatsApp reminder, "Play {partner} for more kisses", history, keep-your-wallet private link, rename, delete, rules |
 | `components/wallet/` | `StakePicker` (review step of both creators), `KissOutcome` (final/score screens), `WalletChip` (header "💋 n") |
 Hooks: WYR create/join and quiz create/result send `x-wallet`; the round that finishes a WYR game settles kisses before replying; the first quiz result with a wallet settles. Games/quizzes made without a maker wallet (all older ones) show no kiss UI. Privacy page + README updated. New emoji: 1f917, 1f3ac, 1f45b, 1f607.
+
+### Earn a Kiss Telegram bot (built 2026-12-11, session 20; branch **`feat/earn-a-kiss-bot`** at `af22fb8`, on top of `feat/kiss-wallet`; **not merged, not deployed**)
+Full spec + setup: **`docs/EARN_A_KISS_BOT.md`** (on the branch).
+| Path | Purpose |
+| --- | --- |
+| `lib/eak/bot.ts` | Conversation logic on a small `Messenger` interface (Telegram now, WhatsApp later = new adapter only): onboarding (name → 18+ → wallet → invite), pairing, ask (mood → 5 ideas / write own → right answer → confirm → send), answer (settle 1 kiss), My kisses, My page, /invite /daily /stop /unpair /delete; `sendDailyIdeas` |
+| `lib/eak/rules.ts` | 5 moods (fun, romantic, flirty, deep, desi), limits (1 kiss, 5 open questions, 7-day answer window, AI 10 per 2 h, 30 msgs/min), cleaning, `winnerOf` |
+| `lib/eak/ai.ts` | Live ideas via Anthropic Messages API (fetch; `ANTHROPIC_API_KEY`, `EAK_AI_MODEL` default `claude-haiku-5-5`); sends only both first names + mood; 9 s timeout; JSON validated; falls back to the bank |
+| `lib/eak/bank.ts` | Built-in ideas: couple-quiz bank by category + 10 flirty (PG-13); idea of the day |
+| `lib/tg/api.ts`, `lib/tg/adapter.ts` | Telegram Bot API client (fetch); update → event (private chats only); inline buttons + persistent menu; command list |
+| `app/api/telegram/webhook/` | Checks `X-Telegram-Bot-Api-Secret-Token`; each `update_id` once; always 200 |
+| `app/api/telegram/setup/` | `?key=<TELEGRAM_WEBHOOK_SECRET>` → setWebhook (+ Vercel protection bypass if set), commands, description |
+| `app/api/cron/daily-kiss/` + `vercel.json` | 14:30 UTC (8 pm IST) idea of the day; needs `CRON_SECRET` |
+| `lib/store.ts` | New collections `botUsers` (`_id` = `tg:<id>`, keeps `walletToken` so the bot can send the private wallet link), `couples` (`_id` = invite code), `kissQuestions`; 180-day TTL. `KissLogDoc.game.type` now `"wyr" \| "quiz" \| "eak"`; `settleGame` takes a `label` and returns applied amounts |
+| `app/wallet/page.tsx`, `app/privacy/page.tsx` | History shows "won a kiss in Earn a Kiss: “question”"; privacy covers the bot + AI provider |
+Tested (sandbox, fake Telegram + mocked AI, in-memory store): 61 flow checks (onboarding, own-invite/used-invite/bad-invite, HTML escaping of names, suggestions → right answer → send → answer right/wrong → khata, double answer, stranger, own question + option parsing, validation, 5-open cap, 15/day cap note, My kisses + private link, daily idea + /stop, AI shown/escaped/names-only/bad JSON/HTTP error/per-window cap, unreachable partner, unpair, delete cascade, under-18, adapter parsing) + route checks (wrong/missing secret 403, duplicate update ignored, invite link format, setup, cron auth). `npm run build` passes. **Not tested:** real Telegram, real Anthropic API, real Atlas, Vercel cron.
 
 ### Game 1: "How Well Do You Know Me?" (built, 2026-11-17)
 Flow: create, then share the link, then the partner plays, then sees the score, then sends it back and makes their own quiz. That last step is the viral loop.
@@ -294,7 +310,14 @@ Delivery research (2026-12-11):
 **Money link:** daily question stays free forever (Paired's free tier is also one question a day; paywalling it is the #1 complaint). Couple Pass can add extra daily packs, custom/AI topics, later spicy drops.
 Decisions for Raj: (1) web room + partner-relay + web push + optional Telegram (Claude's pick) vs. WhatsApp bot at ~₹60/couple/month, (2) daily time (8 pm IST?), (3) scoring: match + guess (Claude's pick) or match only, (4) Ask Me and AI after Feb 15?
 
+### Earn a Kiss bot: decisions (session 20, 2026-12-11) — built on `feat/earn-a-kiss-bot`
+Raj's idea: a WhatsApp/Telegram bot (not website-only) where one partner asks a question about themselves with options + the right answer; partner answers right → earns a kiss from the asker, wrong → the asker earns one; 5 recommended questions, ask the mood; profile on the website with all data, bot shows totals; growth via Instagram ads/posts → people subscribe to the bot and get a daily message.
+**Decisions (Raj, session 20):** Telegram first (WhatsApp later; money question for WhatsApp later); **live AI suggestions now** (Claude recommended a bank first, Raj chose AI); build the Kiss Wallet + bot now, **domain later**; **always 1 kiss** per question.
+**Supersedes:** session 19's "web-first Daily Kiss Drop, no bot" recommendation (Raj chose a bot-first product). The free WhatsApp-relay idea stays useful for the invite step (bot gives a "Send on WhatsApp" button). The growth plan's feature freeze is partly superseded: the bot is the January retention bet.
+Flagged risks: both partners need Telegram (extra step vs a web link); WhatsApp version costs per business-started message (see session 19); preview deployments with Vercel protection block Telegram webhooks; wallet token is kept on the bot user doc (needed for the page link).
+
 ## 6. Next steps
+**Session 20 (current, priority order):** 1) **Raj:** create the bot in @BotFather; add `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `CRON_SECRET`, `ANTHROPIC_API_KEY` (+ spend limit) in Vercel (never in chat). 2) Deploy `feat/earn-a-kiss-bot`, open `/api/telegram/setup/?key=…` once, test with two Telegram accounts: start → invite → join → ask (AI ideas) → answer → My kisses → My page; also the old web games + wallet on two phones. 3) If OK → merge `feat/kiss-wallet` + `feat/earn-a-kiss-bot` to `main`. 4) Bot launch content: 5–10 Reels/posts "Ask your partner this… 💋 link in bio" pointing to `t.me/<bot>`; first 20 couples by hand. 5) Then: funnel tracking for the bot (started → paired → first question → first answer → active day 7), domain, Got kisses/forgive inside the bot, WhatsApp adapter cost check.
 **Session 18 (current, priority order; replaces the older lists below once Raj agrees to the growth plan):** 0) Raj decides the 5 growth-plan questions (section 5, "Growth plan"). 1) **Raj:** Preview env vars → test Kiss Wallet on two phones (one inside WhatsApp) → approve merge of `feat/kiss-wallet`. 2) Buy kissandquiz.com, point to Vercel, switch `SITE_URL` + Resend domain. 3) Funnel tracking (6 events) once Raj un-pauses it. 4) Reserve @kissandquiz handles; Search Console + sitemap. 5) Dec 18–Jan 4: send to 20 known couples, watch 5–10 play, fix top 3 frictions, start 3 Reels/week. 6) Jan: share card + Daily Kiss Drop (design in section 5, session 19: web room + partner relay + web push + optional Telegram bot; no paid WhatsApp bot) + Razorpay + founders' pass. 7) Rotate the Atlas password (still open).
 **Session 17 (priority order; folded into the session 18 list above):** 0) **Raj, Vercel → Settings → Environment Variables → Preview:** make sure `MONGODB_URI`, `RESEND_API_KEY` and `EMAIL_FROM` are ticked for **Preview** (the account page on a preview now names any that are missing). `SITE_URL` can stay as it is: previews ignore it now. Redeploy the branch, then sign in on the preview and open the emailed link **in the same browser** (cookies belong to one browser and one address). Then do the session 16 test below.
 **Session 16 (priority order):** 1) **Raj:** open the Vercel preview of `feat/kiss-wallet` on two phones (one inside WhatsApp): make a Would You Rather game for 2 kisses → partner plays → both see the kiss card → open `/wallet/` → "Got kisses" / Gift / Forgive → private wallet link on the other browser; also a couple quiz with a stake. Preview needs `MONGODB_URI` for Preview. 2) Raj approves → merge to `main`. 3) Decide the open questions (18+ tick? home page "Kiss Wallet" hero/section?). 4) Then: home page + game pages themed around the wallet ("Play for kisses"), share-card image "Riya owes Raj 23 kisses", Most Likely To on the reveal engine (it gets kisses for free via `settleGame`). 5) Still open: buy kissandquiz.com, rotate the Atlas password, Search Console.
@@ -324,6 +347,13 @@ Proposed order after Research 2:
 ---
 
 ## 7. Progress log
+### 2026-12-11 (session 20) — Earn a Kiss Telegram bot built
+- Raj: build "Earn a Kiss" as a WhatsApp/Telegram bot (ask a question about yourself with options + right answer; right → partner earns a kiss from you, wrong → you earn one), 5 recommended questions by mood, profile + all data on the website, daily message; promote via Instagram.
+- Decisions (Raj): Telegram first, live AI suggestions now, wallet + bot now (domain later), always 1 kiss.
+- Built on `feat/earn-a-kiss-bot` (`af22fb8`, based on `feat/kiss-wallet`): bot logic, Telegram adapter, AI ideas with bank fallback, webhook/setup/cron routes, 3 new collections, wallet history + privacy updates, `docs/EARN_A_KISS_BOT.md`, README section. Details in section 3.
+- Tested in the sandbox: 61 bot-flow checks + route checks; build passes. Not tested against real Telegram/Anthropic/Atlas.
+- Next: Raj creates the bot + env vars, deploys the branch, tests with two Telegram accounts, approves the merge.
+
 ### 2026-12-11 (session 19) — Daily Kiss Drop design (free daily question, bot or not?)
 - Raj: free daily question subscription for couples, both answer, match = kiss in wallet, delivered by a WhatsApp/Telegram bot; later partner-written questions and AI topic questions/surprises.
 - Research: WhatsApp Business API pricing in India (marketing template ≈ ₹0.86/msg from Jan 2026; service replies billable from 1 Oct 2026), WhatsApp general-purpose AI chatbot ban (15 Jan 2026), Telegram in India (~104M users), WhatsApp Channels (one-way, muted by default), iOS web push (needs Add to Home Screen).
