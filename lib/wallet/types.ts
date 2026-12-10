@@ -1,5 +1,5 @@
 // Wallet data the API sends to the browser (built in lib/wallet/server.ts).
-import type { KissKind } from "@/lib/store";
+import type { KissGameType, KissKind } from "@/lib/store";
 
 export type HistoryLine = {
   at: string;
@@ -10,7 +10,7 @@ export type HistoryLine = {
   side: "mine" | "theirs";
   /** I did it (gift, received, forgive). */
   byMe: boolean;
-  game?: "wyr" | "quiz";
+  game?: KissGameType;
   label?: string;
   capped?: boolean;
 };

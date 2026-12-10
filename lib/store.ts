@@ -90,6 +90,8 @@ export type KhataDoc = {
 };
 
 export type KissKind = "win" | "tie" | "bonus" | "gift" | "received" | "forgive";
+/** Where a kiss came from: Would You Rather, the couple quiz, or the Earn a Kiss bot. */
+export type KissGameType = "wyr" | "quiz" | "eak";
 
 /** One line of khata history. `amount` changes owed[to] (negative = paid or forgiven). */
 export type KissLogDoc = {
@@ -99,12 +101,53 @@ export type KissLogDoc = {
   by: string;
   amount: number;
   kind: KissKind;
-  game?: { type: "wyr" | "quiz"; id: string };
+  game?: { type: KissGameType; id: string };
   /** Rate-card item for "received", e.g. "Movie kiss". */
   label?: string;
   /** The daily or khata limit cut this earning (amount may be 0). */
   capped?: boolean;
   createdAt: Date;
+};
+
+/** Earn a Kiss bot (docs/EARN_A_KISS_BOT.md). One doc per chat-app user, e.g. "tg:12345". */
+export type BotStep = "name" | "own_q" | "own_opts" | "pick_correct" | "confirm";
+export type BotSuggestion = { q: string; options: string[] };
+export type BotDraft = { mood?: string; sugg?: BotSuggestion[]; q?: string; options?: string[]; correct?: number };
+export type BotUserDoc = {
+  _id: string;
+  chatId: number;
+  name?: string;
+  /** Confirmed "we're both 18+". */
+  adult?: boolean;
+  walletId?: string;
+  /** Kept so the bot can send the private wallet link (/wallet/#id.token). */
+  walletToken?: string;
+  coupleId?: string | null;
+  /** Invite code opened before finishing sign-up; joined right after. */
+  pendingJoin?: string | null;
+  step?: BotStep | null;
+  draft?: BotDraft | null;
+  dailyOff?: boolean;
+  createdAt: Date;
+  lastActiveAt: Date;
+};
+/** A bot couple. `_id` = invite code. a = who invited, b = partner (after joining). */
+export type CoupleDoc = { _id: string; a: string; b?: string; createdAt: Date; joinedAt?: Date; updatedAt: Date };
+/** One Earn a Kiss question: `from` asks about themselves, `to` answers. */
+export type KissQuestionDoc = {
+  _id: string;
+  couple: string;
+  from: string;
+  to: string;
+  text: string;
+  options: string[];
+  correct: number;
+  status: "open" | "answered";
+  answer?: number;
+  /** The partner's message with the answer buttons, so it can be edited after answering. */
+  msg?: { chatId: number; messageId: number };
+  createdAt: Date;
+  answeredAt?: Date;
 };
 
 /** Fixed-window request counter for rate limits. `_id` = action:ipHash:window. */
@@ -220,6 +263,27 @@ interface Store {
   listKissLog(khata: string, limit: number): Promise<KissLogDoc[]>;
   /** Sum of amounts in a khata for lines matching `to`/`by` and kinds, since a date. */
   sumKissLog(khata: string, match: { to?: string; by?: string }, kinds: KissKind[], since: Date): Promise<number>;
+  // earn a kiss bot
+  getBotUser(id: string): Promise<BotUserDoc | null>;
+  insertBotUser(doc: BotUserDoc): Promise<void>;
+  /** `null` values are stored as null (used to clear step/draft). */
+  updateBotUser(id: string, patch: Partial<Omit<BotUserDoc, "_id">>): Promise<void>;
+  deleteBotUser(id: string): Promise<void>;
+  /** Users in a paired couple, active since `since`, daily message on. For the daily nudge. */
+  listDailyBotUsers(since: Date, limit: number): Promise<BotUserDoc[]>;
+  insertCouple(doc: CoupleDoc): Promise<void>;
+  getCouple(id: string): Promise<CoupleDoc | null>;
+  /** Atomically set b. False if the couple is gone, already full, or b is the inviter. */
+  joinCouple(id: string, b: string, at: Date): Promise<boolean>;
+  deleteCouple(id: string): Promise<void>;
+  insertKissQuestion(doc: KissQuestionDoc): Promise<void>;
+  getKissQuestion(id: string): Promise<KissQuestionDoc | null>;
+  updateKissQuestion(id: string, patch: Partial<Pick<KissQuestionDoc, "msg">>): Promise<void>;
+  /** open → answered, only by `to`, only once (atomic). */
+  answerKissQuestion(id: string, to: string, answer: number, at: Date): Promise<boolean>;
+  countOpenKissQuestions(from: string, since: Date): Promise<number>;
+  deleteKissQuestions(couple: string): Promise<void>;
+  deleteKissQuestion(id: string): Promise<void>;
 }
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60 * 1000);
@@ -240,6 +304,9 @@ type Cols = {
   wallets: Collection<WalletDoc>;
   khatas: Collection<KhataDoc>;
   kissLog: Collection<KissLogDoc>;
+  botUsers: Collection<BotUserDoc>;
+  couples: Collection<CoupleDoc>;
+  kissQuestions: Collection<KissQuestionDoc>;
 };
 
 async function collections(): Promise<Cols> {
@@ -269,6 +336,9 @@ async function collections(): Promise<Cols> {
     wallets: db.collection<WalletDoc>("wallets"),
     khatas: db.collection<KhataDoc>("khatas"),
     kissLog: db.collection<KissLogDoc>("kissLog"),
+    botUsers: db.collection<BotUserDoc>("botUsers"),
+    couples: db.collection<CoupleDoc>("couples"),
+    kissQuestions: db.collection<KissQuestionDoc>("kissQuestions"),
   };
   if (!g._kqIndexes) {
     const day = 24 * 60 * 60;
@@ -289,6 +359,12 @@ async function collections(): Promise<Cols> {
       c.khatas.createIndex({ w: 1 }),
       c.kissLog.createIndex({ createdAt: 1 }, { expireAfterSeconds: RETENTION_DAYS * day }),
       c.kissLog.createIndex({ khata: 1, createdAt: -1 }),
+      // Earn a Kiss bot: same 180-day retention.
+      c.botUsers.createIndex({ lastActiveAt: 1 }, { expireAfterSeconds: RETENTION_DAYS * day }),
+      c.couples.createIndex({ updatedAt: 1 }, { expireAfterSeconds: RETENTION_DAYS * day }),
+      c.kissQuestions.createIndex({ createdAt: 1 }, { expireAfterSeconds: RETENTION_DAYS * day }),
+      c.kissQuestions.createIndex({ from: 1, status: 1, createdAt: -1 }),
+      c.kissQuestions.createIndex({ couple: 1 }),
     ])
       .then(() => undefined)
       .catch(() => {
@@ -468,6 +544,65 @@ const mongoStore: Store = {
       .toArray();
     return rows[0]?.n ?? 0;
   },
+  async getBotUser(id) {
+    return (await collections()).botUsers.findOne({ _id: id });
+  },
+  async insertBotUser(doc) {
+    await (await collections()).botUsers.insertOne(doc);
+  },
+  async updateBotUser(id, patch) {
+    await (await collections()).botUsers.updateOne({ _id: id }, { $set: patch });
+  },
+  async deleteBotUser(id) {
+    await (await collections()).botUsers.deleteOne({ _id: id });
+  },
+  async listDailyBotUsers(since, limit) {
+    return (await collections()).botUsers
+      .find({ coupleId: { $exists: true, $ne: null }, dailyOff: { $ne: true }, adult: true, lastActiveAt: { $gt: since } })
+      .limit(limit)
+      .toArray();
+  },
+  async insertCouple(doc) {
+    await (await collections()).couples.insertOne(doc);
+  },
+  async getCouple(id) {
+    return (await collections()).couples.findOne({ _id: id });
+  },
+  async joinCouple(id, b, at) {
+    const r = await (await collections()).couples.updateOne(
+      { _id: id, b: { $exists: false }, a: { $ne: b } },
+      { $set: { b, joinedAt: at, updatedAt: at } },
+    );
+    return r.modifiedCount === 1;
+  },
+  async deleteCouple(id) {
+    await (await collections()).couples.deleteOne({ _id: id });
+  },
+  async insertKissQuestion(doc) {
+    await (await collections()).kissQuestions.insertOne(doc);
+  },
+  async getKissQuestion(id) {
+    return (await collections()).kissQuestions.findOne({ _id: id });
+  },
+  async updateKissQuestion(id, patch) {
+    await (await collections()).kissQuestions.updateOne({ _id: id }, { $set: patch });
+  },
+  async answerKissQuestion(id, to, answer, at) {
+    const r = await (await collections()).kissQuestions.updateOne(
+      { _id: id, to, status: "open" },
+      { $set: { status: "answered", answer, answeredAt: at } },
+    );
+    return r.modifiedCount === 1;
+  },
+  async countOpenKissQuestions(from, since) {
+    return (await collections()).kissQuestions.countDocuments({ from, status: "open", createdAt: { $gt: since } });
+  },
+  async deleteKissQuestions(couple) {
+    await (await collections()).kissQuestions.deleteMany({ couple });
+  },
+  async deleteKissQuestion(id) {
+    await (await collections()).kissQuestions.deleteOne({ _id: id });
+  },
 };
 
 // ---------- In-memory (local development only) ----------
@@ -482,6 +617,9 @@ type Mem = {
   wallets: Map<string, WalletDoc>;
   khatas: Map<string, KhataDoc>;
   kissLog: Map<string, KissLogDoc>;
+  botUsers: Map<string, BotUserDoc>;
+  couples: Map<string, CoupleDoc>;
+  kissQuestions: Map<string, KissQuestionDoc>;
 };
 const memHolder = globalThis as unknown as { _kqMem?: Mem };
 function m(): Mem {
@@ -497,6 +635,9 @@ function m(): Mem {
       wallets: new Map(),
       khatas: new Map(),
       kissLog: new Map(),
+      botUsers: new Map(),
+      couples: new Map(),
+      kissQuestions: new Map(),
     };
   }
   // Older dev-server state (before games existed) may lack these.
@@ -505,6 +646,9 @@ function m(): Mem {
   memHolder._kqMem.wallets ??= new Map();
   memHolder._kqMem.khatas ??= new Map();
   memHolder._kqMem.kissLog ??= new Map();
+  memHolder._kqMem.botUsers ??= new Map();
+  memHolder._kqMem.couples ??= new Map();
+  memHolder._kqMem.kissQuestions ??= new Map();
   return memHolder._kqMem;
 }
 const memoryStore: Store = {
@@ -687,6 +831,70 @@ const memoryStore: Store = {
           l.createdAt > since,
       )
       .reduce((n, l) => n + l.amount, 0);
+  },
+  async getBotUser(id) {
+    const u = m().botUsers.get(id);
+    return u ? structuredClone(u) : null;
+  },
+  async insertBotUser(doc) {
+    if (m().botUsers.has(doc._id)) throw Object.assign(new Error("duplicate"), { code: 11000 });
+    m().botUsers.set(doc._id, structuredClone(doc));
+  },
+  async updateBotUser(id, patch) {
+    const u = m().botUsers.get(id);
+    if (u) Object.assign(u, structuredClone(patch));
+  },
+  async deleteBotUser(id) {
+    m().botUsers.delete(id);
+  },
+  async listDailyBotUsers(since, limit) {
+    return [...m().botUsers.values()]
+      .filter((u) => u.coupleId && !u.dailyOff && u.adult && u.lastActiveAt > since)
+      .slice(0, limit)
+      .map((u) => structuredClone(u));
+  },
+  async insertCouple(doc) {
+    if (m().couples.has(doc._id)) throw Object.assign(new Error("duplicate"), { code: 11000 });
+    m().couples.set(doc._id, structuredClone(doc));
+  },
+  async getCouple(id) {
+    const c = m().couples.get(id);
+    return c ? structuredClone(c) : null;
+  },
+  async joinCouple(id, b, at) {
+    const c = m().couples.get(id);
+    if (!c || c.b || c.a === b) return false;
+    Object.assign(c, { b, joinedAt: at, updatedAt: at });
+    return true;
+  },
+  async deleteCouple(id) {
+    m().couples.delete(id);
+  },
+  async insertKissQuestion(doc) {
+    m().kissQuestions.set(doc._id, structuredClone(doc));
+  },
+  async getKissQuestion(id) {
+    const q = m().kissQuestions.get(id);
+    return q ? structuredClone(q) : null;
+  },
+  async updateKissQuestion(id, patch) {
+    const q = m().kissQuestions.get(id);
+    if (q) Object.assign(q, structuredClone(patch));
+  },
+  async answerKissQuestion(id, to, answer, at) {
+    const q = m().kissQuestions.get(id);
+    if (!q || q.to !== to || q.status !== "open") return false;
+    Object.assign(q, { status: "answered", answer, answeredAt: at });
+    return true;
+  },
+  async countOpenKissQuestions(from, since) {
+    return [...m().kissQuestions.values()].filter((q) => q.from === from && q.status === "open" && q.createdAt > since).length;
+  },
+  async deleteKissQuestions(couple) {
+    for (const [id, q] of m().kissQuestions) if (q.couple === couple) m().kissQuestions.delete(id);
+  },
+  async deleteKissQuestion(id) {
+    m().kissQuestions.delete(id);
   },
 };
 

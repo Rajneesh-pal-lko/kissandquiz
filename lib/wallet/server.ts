@@ -2,7 +2,7 @@
 // the khata, and the wallet summary the browser shows. Rules: docs/KISS_WALLET_RULES.md.
 import "server-only";
 import { timingSafeEqual } from "crypto";
-import { hashToken, store, type KhataDoc, type KissLogDoc, type WalletDoc } from "@/lib/store";
+import { hashToken, store, type KhataDoc, type KissGameType, type KissLogDoc, type WalletDoc } from "@/lib/store";
 import type { KhataView, WalletView } from "./types";
 import { DAILY_GAME_CAP, DAILY_GIFT_CAP, KHATA_MAX, WALLET_ID_RE, khataId, type Outcome } from "./rules";
 
@@ -53,15 +53,18 @@ export function counts(w0: string | undefined, w1: string | undefined): boolean 
 export async function settleGame(args: {
   wallets: [string | undefined, string | undefined];
   outcome: Outcome;
-  game: { type: "wyr" | "quiz"; id: string };
+  game: { type: KissGameType; id: string };
+  /** Short text shown in the history (e.g. the Earn a Kiss question). */
+  label?: string;
   at?: Date;
-}): Promise<void> {
+}): Promise<number[] | null> {
   const [w0, w1] = args.wallets;
-  if (!counts(w0, w1)) return;
+  if (!counts(w0, w1)) return null;
+  const applied: number[] = [];
   const at = args.at ?? new Date();
   try {
     const [a, b] = await Promise.all([store().getWallet(w0!), store().getWallet(w1!)]);
-    if (!a || !b) return;
+    if (!a || !b) return null;
     const kid = khataId(a._id, b._id);
     await store().ensureKhata(kid, a._id < b._id ? [a._id, b._id] : [b._id, a._id], at);
     const since = new Date(at.getTime() - DAY_MS);
@@ -83,15 +86,19 @@ export async function settleGame(args: {
         amount: apply,
         kind: e.kind,
         game: args.game,
+        ...(args.label ? { label: args.label } : {}),
         ...(apply < e.amount ? { capped: true } : {}),
         createdAt: at,
       });
-      if (!inserted) return; // already settled
+      if (!inserted) return null; // already settled
       if (apply > 0) await store().addOwed(kid, to, apply, at);
+      applied.push(apply);
     }
     await Promise.all([store().updateWallet(a._id, { lastActiveAt: at }), store().updateWallet(b._id, { lastActiveAt: at })]);
+    return applied;
   } catch (err) {
     console.error("settle game failed", err);
+    return null;
   }
 }
 

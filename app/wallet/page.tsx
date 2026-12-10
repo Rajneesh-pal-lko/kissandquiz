@@ -578,11 +578,16 @@ function Khata({ k, myName, onChange }: { k: KhataView; myName: string; onChange
   );
 }
 
-const GAME_NAME: Record<string, string> = { wyr: "Would You Rather", quiz: "the couple quiz" };
+const GAME_NAME: Record<string, string> = { wyr: "Would You Rather", quiz: "the couple quiz", eak: "Earn a Kiss" };
 
 function historyText(h: HistoryLine, p: string): string {
   const game = h.game ? GAME_NAME[h.game] : "a game";
   const capped = h.capped ? " (daily or khata limit)" : "";
+  // Earn a Kiss (chat bot): show the question.
+  if (h.game === "eak" && h.kind === "win") {
+    const q = h.label ? `: “${h.label}”` : "";
+    return (h.side === "mine" ? `You won a kiss in Earn a Kiss${q}` : `${p} won a kiss in Earn a Kiss${q}`) + capped;
+  }
   switch (h.kind) {
     case "win":
       return (h.side === "mine" ? `You won ${game}` : `${p} won ${game}`) + capped;

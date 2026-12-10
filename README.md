@@ -62,3 +62,11 @@ Without `MONGODB_URI` in production, the site still works: quiz links fall back 
 - Shared links store question numbers, so never reorder or delete questions in
   `lib/questions.ts`. Only append new ones.
 - The answers in a link are lightly encoded, not encrypted. That's fine for a fun quiz.
+
+## Earn a Kiss Telegram bot
+
+A Telegram bot where partners ask each other questions for kisses (right answer → the partner earns a kiss from
+the asker; wrong → the asker earns one). Kisses go into the Kiss Wallet. Setup, env vars and flow:
+[`docs/EARN_A_KISS_BOT.md`](docs/EARN_A_KISS_BOT.md). Needs `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
+`CRON_SECRET`, and optionally `ANTHROPIC_API_KEY` for AI question ideas. After deploying, open
+`/api/telegram/setup/?key=<TELEGRAM_WEBHOOK_SECRET>` once.
