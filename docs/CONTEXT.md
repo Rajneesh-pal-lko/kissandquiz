@@ -1,7 +1,7 @@
 # KissAndQuiz — Project Context
 
 Living document. Update it at the end of every working session (see "Progress log").
-Last updated: 2026-12-11 (session 18)
+Last updated: 2026-12-11 (session 19)
 
 ---
 
@@ -275,8 +275,27 @@ Raj's goal (session 18): **at least ₹5,000/month profit**, as a by-product of 
 **Weekly split:** 50% distribution, 30% building, 20% talking to users. **Feature freeze until Feb 15:** no new games (Most Likely To, Ludo, Truth or Dare), no 18+ subdomain, no redesigns, no paid tools.
 Decisions for Raj: (1) 50/30/20 split + freeze, (2) un-pause funnel tracking, (3) Daily Kiss Drop in January, (4) ₹99 founders' pass via Razorpay individual, (5) face or no face in Reels.
 
+### Daily Kiss Drop: free daily question for couples (session 19, 2026-12-11) — designed, waiting for Raj
+Raj's idea: a **free "subscription"** where a couple gets one question every day, both answer, and matching answers add a kiss to their wallets; delivered by a **WhatsApp or Telegram bot** so they keep coming back. Later: partners write their own questions for each other ("what's my fav food?" + options), and **AI** makes questions on a chosen topic or adds daily surprises.
+**Verdict (Claude): right idea, it is the Phase 3 retention bet (Wordle + Paired pattern) and should stay free forever. But not a WhatsApp bot.**
+Delivery research (2026-12-11):
+- **WhatsApp Business API is not free.** A business-started daily message must be a template; a daily question counts as **marketing ≈ ₹0.86/message in India** (Jan 2026 rate; some BSPs quote ₹1.09) + GST + BSP fee. 2 partners × 30 days ≈ **₹60/couple/month → ~₹60,000/month for 1,000 couples**. Free-form replies inside the 24-hour window became billable from **1 Oct 2026** (some BSPs say first 1,000/month free). Meta also bans general-purpose AI chatbots on the API since 15 Jan 2026 (a game feature using AI is likely fine, but it's a risk).
+- **Telegram bots are free** (Bot API, webhook on our API route). India is Telegram's biggest market (~104M users), but many couples don't use it, so it's an optional channel.
+- **WhatsApp Channels are free** but one-way, followers can't reply, and **notifications are muted by default** → good for discovery, weak as a reminder.
+- **Web push is free**: works in Android Chrome; on iPhone only after "Add to Home Screen" (iOS 16.4+).
+**Proposed design (MVP, ~2 weekends, reuses the reveal engine + wallet):**
+1. Couple room `/d/<id>/` made once (2 names, 18+ tick, private per-player token like `/w/<id>/#<token>`); both "join Daily Kiss Drop" free.
+2. Every day at a fixed time (e.g. 8 pm IST) one question unlocks (same for all couples, Wordle-style, from a static bank). Each partner: own answer + guess the partner's answer.
+3. Reveal only after both answer (Paired-style, enforced by `viewFor`). Same pick = +1 kiss each; correct guess = +1 kiss; streak counter; 7-day streak bonus. Caps follow wallet rules (15/day).
+4. **Main free reminder = the partner:** after answering, "Tell {partner} it's their turn" → pre-filled WhatsApp message from their own phone (free, and a message from your partner beats any bot). Plus web push (opt-in) and an optional Telegram bot. WhatsApp Channel posts the daily question for discovery.
+5. Share line: "Day 12 🔥 · We matched 4/5 this week · Raj owes Riya 3 kisses".
+**V2 (after Feb 15 unless data says sooner): "Ask Me" custom questions** — A writes a question + options + the right answer, B answers (same as "Ask & Earn" in the Earn Kisses design; custom questions = Research 2 gap 5). Private between the couple; length limits + basic word filter.
+**V3: AI** — (a) Claude pre-writes a large question bank by topic (free, reviewed by Raj, no live AI cost); (b) live "pick a topic → AI makes 5 questions" and personalised surprises later, likely in the Couple Pass (API cost, content filter, answers sent to an AI provider must be in the privacy policy, DPDP). No WhatsApp AI bot.
+**Money link:** daily question stays free forever (Paired's free tier is also one question a day; paywalling it is the #1 complaint). Couple Pass can add extra daily packs, custom/AI topics, later spicy drops.
+Decisions for Raj: (1) web room + partner-relay + web push + optional Telegram (Claude's pick) vs. WhatsApp bot at ~₹60/couple/month, (2) daily time (8 pm IST?), (3) scoring: match + guess (Claude's pick) or match only, (4) Ask Me and AI after Feb 15?
+
 ## 6. Next steps
-**Session 18 (current, priority order; replaces the older lists below once Raj agrees to the growth plan):** 0) Raj decides the 5 growth-plan questions (section 5, "Growth plan"). 1) **Raj:** Preview env vars → test Kiss Wallet on two phones (one inside WhatsApp) → approve merge of `feat/kiss-wallet`. 2) Buy kissandquiz.com, point to Vercel, switch `SITE_URL` + Resend domain. 3) Funnel tracking (6 events) once Raj un-pauses it. 4) Reserve @kissandquiz handles; Search Console + sitemap. 5) Dec 18–Jan 4: send to 20 known couples, watch 5–10 play, fix top 3 frictions, start 3 Reels/week. 6) Jan: share card + Daily Kiss Drop + Razorpay + founders' pass. 7) Rotate the Atlas password (still open).
+**Session 18 (current, priority order; replaces the older lists below once Raj agrees to the growth plan):** 0) Raj decides the 5 growth-plan questions (section 5, "Growth plan"). 1) **Raj:** Preview env vars → test Kiss Wallet on two phones (one inside WhatsApp) → approve merge of `feat/kiss-wallet`. 2) Buy kissandquiz.com, point to Vercel, switch `SITE_URL` + Resend domain. 3) Funnel tracking (6 events) once Raj un-pauses it. 4) Reserve @kissandquiz handles; Search Console + sitemap. 5) Dec 18–Jan 4: send to 20 known couples, watch 5–10 play, fix top 3 frictions, start 3 Reels/week. 6) Jan: share card + Daily Kiss Drop (design in section 5, session 19: web room + partner relay + web push + optional Telegram bot; no paid WhatsApp bot) + Razorpay + founders' pass. 7) Rotate the Atlas password (still open).
 **Session 17 (priority order; folded into the session 18 list above):** 0) **Raj, Vercel → Settings → Environment Variables → Preview:** make sure `MONGODB_URI`, `RESEND_API_KEY` and `EMAIL_FROM` are ticked for **Preview** (the account page on a preview now names any that are missing). `SITE_URL` can stay as it is: previews ignore it now. Redeploy the branch, then sign in on the preview and open the emailed link **in the same browser** (cookies belong to one browser and one address). Then do the session 16 test below.
 **Session 16 (priority order):** 1) **Raj:** open the Vercel preview of `feat/kiss-wallet` on two phones (one inside WhatsApp): make a Would You Rather game for 2 kisses → partner plays → both see the kiss card → open `/wallet/` → "Got kisses" / Gift / Forgive → private wallet link on the other browser; also a couple quiz with a stake. Preview needs `MONGODB_URI` for Preview. 2) Raj approves → merge to `main`. 3) Decide the open questions (18+ tick? home page "Kiss Wallet" hero/section?). 4) Then: home page + game pages themed around the wallet ("Play for kisses"), share-card image "Riya owes Raj 23 kisses", Most Likely To on the reveal engine (it gets kisses for free via `settleGame`). 5) Still open: buy kissandquiz.com, rotate the Atlas password, Search Console.
 
@@ -305,6 +324,12 @@ Proposed order after Research 2:
 ---
 
 ## 7. Progress log
+### 2026-12-11 (session 19) — Daily Kiss Drop design (free daily question, bot or not?)
+- Raj: free daily question subscription for couples, both answer, match = kiss in wallet, delivered by a WhatsApp/Telegram bot; later partner-written questions and AI topic questions/surprises.
+- Research: WhatsApp Business API pricing in India (marketing template ≈ ₹0.86/msg from Jan 2026; service replies billable from 1 Oct 2026), WhatsApp general-purpose AI chatbot ban (15 Jan 2026), Telegram in India (~104M users), WhatsApp Channels (one-way, muted by default), iOS web push (needs Add to Home Screen).
+- Verdict: keep it free and web-first; the partner's own WhatsApp message is the free reminder; Telegram bot optional; no paid WhatsApp bot (~₹60/couple/month). Design + V2 (Ask Me) + V3 (AI) in section 5 "Daily Kiss Drop".
+- No code changed. Waiting for Raj's 4 decisions.
+
 ### 2026-12-11 (session 18) — Growth plan: how to get real couples using it
 - Raj asked for internet research on what makes projects relevant and loved by people, then a step-by-step plan, with the goal of at least ₹5,000/month profit as a by-product of real value (budget ₹10K–30K max).
 - Research: startup failure reasons (CB Insights 42% "no market need"), Paul Graham "Do Things That Don't Scale", Sean Ellis 40% test + retention curves (Sequoia, Mixpanel), time to value / aha moment (Amplitude), Hook model, Wordle's daily + share-grid design, Paired's daily question (App Store, JMIR 2025 study), K-factor and cycle time, Instagram "sends per reach", Indie Hackers distribution lessons, Razorpay for individuals vs Dodo Payments fees, PostHog free tier, r/LongDistance, December 2026 couple trends.
