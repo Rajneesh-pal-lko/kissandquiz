@@ -1,7 +1,7 @@
 # KissAndQuiz — Project Context
 
 Living document. Update it at the end of every working session (see "Progress log").
-Last updated: 2026-11-18 (session 17)
+Last updated: 2026-12-11 (session 18)
 
 ---
 
@@ -259,7 +259,24 @@ Conflict with the batch 1 rule (known games only): Earn Kisses is a new format, 
 Name options: **Earn Kisses** (clear, global; Claude's pick for the game title/URL `/games/earn-kisses/`), **Kiss Khata** (Hinglish name for the wallet), Kiss Jar. Launch push: **Kiss Day, Sat Feb 13, 2027**.
 Decisions for Raj: (1) name, (2) build the MVP now (before Most Likely To) or after the known games, (3) OK with the rate card + guard rails.
 
+### Growth plan: from building to people who love it (session 18, 2026-12-11) — proposed, waiting for Raj
+Full plan (Claude Doc): **"KissAndQuiz — Growth Plan: from building to people who love it"** https://claude.ai/artifact/FZ8zFe6v3YeRXEfU6P8Nzs
+Raj's goal (session 18): **at least ₹5,000/month profit**, as a by-product of giving couples something they love. Ready to invest ₹10K–30K max; positive money at the end matters most.
+**Diagnosis:** product is ahead, audience is at zero. 17 build sessions, 2 live games, Kiss Wallet built; no domain, no analytics, no videos, no known count of real couples who played.
+**8 principles from research** (sources in the doc): (1) real need first — CB Insights: 42% of failed startups cite "no market need"; (2) recruit first users by hand (Paul Graham, "Do Things That Don't Scale"); (3) distribution beats features for indie makers (Indie Hackers case studies: a daily distribution habit, not one launch); (4) fast "aha moment" (time to value); (5) retention is the proof — curve flattens above zero; Sean Ellis 40% "very disappointed" test; (6) a daily ritual creates habit (Wordle: one a day + spoiler-free share grid; Paired: one daily question, partner's answer unlocks after you answer; JMIR 2025 study: couples built it into routines; Hook model); (7) short viral loops (K-factor × cycle time); (8) make things people send — Instagram's top signals are watch time, likes per reach and **sends per reach** (strongest for non-followers).
+**Value we sell:** a couple feeling known and laughing together in 5 minutes over one WhatsApp link, especially when they can't meet. **Start audience:** Indian couples 20–32 who don't live together (dating, engaged, long distance, different cities).
+**Money math:** Razorpay supports individual/unregistered sellers, ~2.36% incl. GST; Dodo Payments (MoR) 4% + $0.15 for Indian UPI/cards (~₹17 on ₹99) → Razorpay for India. ₹5,000 profit ≈ 53 sales at ₹99 or 27 at ₹199 (free hosting; ~70 / ~35 on Vercel Pro) ≈ **2,000–4,000 couples playing per month** at ~1.4% India conversion. PostHog free up to 1M events/month. Budget: domain now (~₹1–1.5K); hosting with commercial use before first payment (Cloudflare free or Vercel Pro ~₹1,700/mo); ₹10K Reels ads test mid-Jan only if organic play works; rest in reserve.
+**Plan (5 phases, ~8–10 h/week, each ends with a gate):**
+1. *Ship what's built (Dec 11–17):* Kiss Wallet phone test + merge; buy domain; un-pause funnel tracking (6 events: game created, link shared, partner opened, partner finished, partner made own game/rematch, creator returned within 7 days); reserve handles; Search Console. Gate: full flow works inside WhatsApp's browser.
+2. *First 50 couples by hand (Dec 18–Jan 4):* send to 20 known couples; watch 5–10 play; fix top 3 frictions; r/LongDistance (~2.3M members) + Indian couple communities per their rules; 3 Reels/Shorts a week ("send this to your partner"); Sean Ellis question to repeat players. Gate: 50+ couples, 50%+ partners finish, 20%+ partners start own game/rematch.
+3. *Reason to come back (Jan 5–25):* share-card image; **Daily Kiss Drop** (one question/day, both answer, unlock after both, streak, +1 kiss on match, share line); Valentine Week hub early; Razorpay individual account; founders' Couple Pass ₹99 for first 500 (extra packs for both; free games + daily question stay free). Gate: 10%+ week-2 return.
+4. *Valentine push (Jan 26–Feb 14):* daily Reels Feb 1–14 (Kiss Day Feb 13 for the wallet); ₹10K ads test only if gate 3 passed; Feb 7–14 bug fixes only.
+5. *Review Feb 15* against checkpoints: partner finish 60%+, own game/rematch 20%+, week-2 return 10%+, 2,000+ couples/month, 1.5%+ visitors buy, 40%+ "very disappointed".
+**Weekly split:** 50% distribution, 30% building, 20% talking to users. **Feature freeze until Feb 15:** no new games (Most Likely To, Ludo, Truth or Dare), no 18+ subdomain, no redesigns, no paid tools.
+Decisions for Raj: (1) 50/30/20 split + freeze, (2) un-pause funnel tracking, (3) Daily Kiss Drop in January, (4) ₹99 founders' pass via Razorpay individual, (5) face or no face in Reels.
+
 ## 6. Next steps
+**Session 18 (current, priority order; replaces the older lists below once Raj agrees to the growth plan):** 0) Raj decides the 5 growth-plan questions (section 5, "Growth plan"). 1) **Raj:** Preview env vars → test Kiss Wallet on two phones (one inside WhatsApp) → approve merge of `feat/kiss-wallet`. 2) Buy kissandquiz.com, point to Vercel, switch `SITE_URL` + Resend domain. 3) Funnel tracking (6 events) once Raj un-pauses it. 4) Reserve @kissandquiz handles; Search Console + sitemap. 5) Dec 18–Jan 4: send to 20 known couples, watch 5–10 play, fix top 3 frictions, start 3 Reels/week. 6) Jan: share card + Daily Kiss Drop + Razorpay + founders' pass. 7) Rotate the Atlas password (still open).
 **Session 17 (current, priority order):** 0) **Raj, Vercel → Settings → Environment Variables → Preview:** make sure `MONGODB_URI`, `RESEND_API_KEY` and `EMAIL_FROM` are ticked for **Preview** (the account page on a preview now names any that are missing). `SITE_URL` can stay as it is: previews ignore it now. Redeploy the branch, then sign in on the preview and open the emailed link **in the same browser** (cookies belong to one browser and one address). Then do the session 16 test below.
 **Session 16 (priority order):** 1) **Raj:** open the Vercel preview of `feat/kiss-wallet` on two phones (one inside WhatsApp): make a Would You Rather game for 2 kisses → partner plays → both see the kiss card → open `/wallet/` → "Got kisses" / Gift / Forgive → private wallet link on the other browser; also a couple quiz with a stake. Preview needs `MONGODB_URI` for Preview. 2) Raj approves → merge to `main`. 3) Decide the open questions (18+ tick? home page "Kiss Wallet" hero/section?). 4) Then: home page + game pages themed around the wallet ("Play for kisses"), share-card image "Riya owes Raj 23 kisses", Most Likely To on the reveal engine (it gets kisses for free via `settleGame`). 5) Still open: buy kissandquiz.com, rotate the Atlas password, Search Console.
 
@@ -288,6 +305,13 @@ Proposed order after Research 2:
 ---
 
 ## 7. Progress log
+### 2026-12-11 (session 18) — Growth plan: how to get real couples using it
+- Raj asked for internet research on what makes projects relevant and loved by people, then a step-by-step plan, with the goal of at least ₹5,000/month profit as a by-product of real value (budget ₹10K–30K max).
+- Research: startup failure reasons (CB Insights 42% "no market need"), Paul Graham "Do Things That Don't Scale", Sean Ellis 40% test + retention curves (Sequoia, Mixpanel), time to value / aha moment (Amplitude), Hook model, Wordle's daily + share-grid design, Paired's daily question (App Store, JMIR 2025 study), K-factor and cycle time, Instagram "sends per reach", Indie Hackers distribution lessons, Razorpay for individuals vs Dodo Payments fees, PostHog free tier, r/LongDistance, December 2026 couple trends.
+- Verdict: the bottleneck is distribution and measurement, not code. Proposed a 5-phase plan to Feb 15 with gates, a 50/30/20 weekly split, a feature freeze, the Daily Kiss Drop as the retention bet, and the ₹5K money math. Details in section 5 "Growth plan" and the Claude Doc https://claude.ai/artifact/FZ8zFe6v3YeRXEfU6P8Nzs
+- No code changed. Repo state unchanged since session 17 (`feat/kiss-wallet` at `e7b0cb5`, not merged).
+- Next: Raj answers the 5 decisions, tests and merges the Kiss Wallet, buys the domain.
+
 ### 2026-11-18 (session 17) — Preview accounts fixed + Account link back on phones
 - Raj: on the preview, the account either seems to use the old account or shows "Accounts are coming soon".
 - Found in code: (1) `siteOrigin()` always used `SITE_URL` (production address), so a sign-in started on a preview emailed a link to the live site; it signed in there and the preview stayed signed out ("old account"). (2) "Coming soon" appears when the deployment has no `MONGODB_URI` (503) or no `RESEND_API_KEY`/`EMAIL_FROM`, with no hint which. (3) Regression from session 16: the header "Account" link had been made desktop-only.
